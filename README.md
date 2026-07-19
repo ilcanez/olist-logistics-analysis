@@ -65,7 +65,9 @@ Dataset utama yang digunakan dalam analisis ini:
 ## Temuan Utama
 
 ### 1. On-Time Delivery Rate (OTDR)
-**OTDR Olist: 91.88%** — berada di atas threshold minimum (90%), namun masih memiliki ruang perbaikan menuju target ideal 95%. Sekitar 6.500 order teridentifikasi mengalami keterlambatan.
+**OTDR Olist: 93.23%** — berada di atas threshold minimum (90%), namun masih memiliki ruang perbaikan menuju target ideal 95%. Sekitar 6.500 order teridentifikasi mengalami keterlambatan.
+
+> **Catatan revisi.** Definisi on-time disempurnakan agar order yang sampai tepat pada tanggal estimasi dihitung sebagai *on-time* (sebelumnya keliru terhitung terlambat akibat pembulatan selisih waktu pada `.dt.days`). OTDR dikoreksi dari 91.88% menjadi 93.23%. Hasil ini diverifikasi ulang secara independen menggunakan query SQL (SQLite).
 
 ### 2. Lokasi vs Keterlambatan
 Wilayah geografis terbukti memengaruhi tingkat keterlambatan. Wilayah **Nordeste** (Alagoas, Maranhão, Sergipe, Ceará) mencatat late rate tertinggi, masing-masing **di atas 15%** — jauh lebih tinggi dibanding rata-rata nasional.
