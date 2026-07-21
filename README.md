@@ -70,7 +70,7 @@ Dataset utama yang digunakan dalam analisis ini:
 > **Catatan revisi.** Definisi on-time disempurnakan agar order yang sampai tepat pada tanggal estimasi dihitung sebagai *on-time* (sebelumnya keliru terhitung terlambat akibat pembulatan selisih waktu pada `.dt.days`). OTDR dikoreksi dari 91.88% menjadi 93.23%. Hasil ini diverifikasi ulang secara independen menggunakan query SQL (SQLite).
 
 ### 2. Lokasi vs Keterlambatan
-Wilayah dengan late rate tertinggi terkonsentrasi di Nordeste, mengisi 5 dari 6 posisi teratas (Alagoas ~21%, Maranhão ~18%, Sergipe ~16%, Ceará & Piauí ~13-14%). Alagoas mencatat late rate tertinggi, sekitar 2x lipat rata-rata nasional.
+Late rate tertinggi terkonsentrasi penuh di Nordeste: seluruh 6 posisi teratas diisi state Nordeste (Alagoas ~21%, Maranhão ~18%, Sergipe ~16%, Ceará ~13.5%, Piauí ~13.5%, Bahia ~12%). Alagoas mencatat late rate tertinggi, sekitar 3x lipat late rate nasional keseluruhan (~6.8%).
 
 ![Top 10 States by Late Order Rate](images/top10_state_late_rate.png)
 
