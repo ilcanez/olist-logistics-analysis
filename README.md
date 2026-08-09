@@ -1,8 +1,9 @@
 # 📦 Olist Logistics & Delivery Performance Analysis
 
-Analisis On-Time Delivery Rate (OTDR) dan identifikasi faktor penyebab keterlambatan pengiriman pada platform e-commerce Olist (Brasil).
+Analisis On-Time Delivery Rate (OTDR) dan identifikasi faktor penyebab keterlambatan pengiriman pada platform e-commerce Olist (Brasil) — mulai dari level nasional, wilayah, hingga kategori produk di wilayah paling bermasalah.
 
 ![Python](https://img.shields.io/badge/Python-3.x-blue)
+![SQL](https://img.shields.io/badge/SQL-SQLite-lightgrey)
 ![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458)
 ![Status](https://img.shields.io/badge/Status-Completed-success)
 
@@ -15,25 +16,27 @@ Analisis On-Time Delivery Rate (OTDR) dan identifikasi faktor penyebab keterlamb
 - [Metodologi](#metodologi)
 - [Temuan Utama](#temuan-utama)
 - [Rekomendasi](#rekomendasi)
+- [Keterbatasan & Langkah Lanjutan](#keterbatasan--langkah-lanjutan)
 - [Tools](#tools-yang-digunakan)
 
 ---
 
 ## Latar Belakang
 
-Analisis ini dilakukan untuk mengidentifikasi On-Time Delivery Rate (OTDR) pengiriman pada platform Olist, menganalisis hubungan antara wilayah distribusi dengan tingkat keterlambatan, serta mengidentifikasi wilayah dengan persentase keterlambatan tertinggi. Selain itu, analisis ini juga menguji apakah berat produk dan freight value berpengaruh terhadap keterlambatan pengiriman.
+Analisis ini dilakukan untuk mengidentifikasi On-Time Delivery Rate (OTDR) pengiriman pada platform Olist, menelusuri wilayah dengan tingkat keterlambatan tertinggi, dan — lebih jauh — menelusuri **kategori produk spesifik** di wilayah tersebut yang paling berkontribusi terhadap keterlambatan. Analisis juga menguji apakah berat produk dan freight value berhubungan dengan keterlambatan.
 
-Dataset yang digunakan berasal dari Kaggle dengan judul *Brazilian E-Commerce Public Dataset by Olist*, terdiri dari 9 dataset terpisah. Salah satunya adalah dataset orders yang memiliki ±99.000 baris data dengan total 8 kolom berisi informasi terkait status dan timeline pengiriman.
+Dataset yang digunakan berasal dari Kaggle dengan judul *Brazilian E-Commerce Public Dataset by Olist*, terdiri dari 9 dataset terpisah. Salah satunya adalah dataset `orders` dengan ±99.000 baris data dan 8 kolom terkait status dan timeline pengiriman.
 
-Keterlambatan pengiriman merupakan faktor krusial bagi platform e-commerce — OTDR yang rendah berpotensi menurunkan tingkat kepuasan dan retensi pelanggan, karena konsumen cenderung memilih toko dengan rekam jejak pengiriman yang lebih konsisten. Pada analisis ini, digunakan threshold OTDR sebesar **90%** (mengacu pada standar minimum Amazon Seller-Fulfilled) sebagai benchmark evaluasi.
+Keterlambatan pengiriman merupakan faktor krusial bagi platform e-commerce — OTDR yang rendah berpotensi menurunkan kepuasan dan retensi pelanggan. Analisis ini menggunakan threshold OTDR sebesar **90%** (mengacu pada standar minimum Amazon Seller-Fulfilled) sebagai benchmark evaluasi.
 
 ---
 
 ## Pertanyaan Bisnis
 
-1. Berapa persentase On-Time Delivery Rate (OTDR) yang dimiliki Olist?
-2. Apakah wilayah geografis memengaruhi tingkat keterlambatan? Wilayah mana yang memiliki tingkat keterlambatan tertinggi?
-3. Apakah berat produk dan freight value menjadi faktor signifikan dalam keterlambatan pengiriman?
+1. Berapa persentase On-Time Delivery Rate (OTDR) Olist secara keseluruhan?
+2. Wilayah mana yang memiliki tingkat keterlambatan tertinggi?
+3. **Di wilayah paling bermasalah, kategori produk apa yang paling sering telat — dan apakah polanya konsisten dengan hipotesis berat/ukuran produk?**
+4. Apakah berat produk dan freight value berhubungan dengan keterlambatan secara umum?
 
 ---
 
@@ -42,7 +45,6 @@ Keterlambatan pengiriman merupakan faktor krusial bagi platform e-commerce — O
 **Brazilian E-Commerce Public Dataset by Olist**
 Sumber: [Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
-Dataset utama yang digunakan dalam analisis ini:
 | Dataset | Keterangan |
 |---|---|
 | `olist_orders_dataset.csv` | Status dan timeline pengiriman |
@@ -54,61 +56,81 @@ Dataset utama yang digunakan dalam analisis ini:
 
 ## Metodologi
 
-1. **Load & eksplorasi data** — pengecekan struktur, tipe data, dan missing values
-2. **Filtering** — data dibatasi hanya pada order dengan status `delivered`
-3. **Feature engineering** — penambahan kolom `delay_days` dan `is_late` sebagai indikator biner keterlambatan
-4. **Data integration** — merge dataset `orders`, `customers`, `items`, dan `products` menggunakan `order_id` dan `customer_id` sebagai key
-5. **Hypothesis testing** — analisis 3 hipotesis (lokasi, berat produk, freight value) terhadap delivery status menggunakan perbandingan statistik deskriptif (mean, median) antar grup
+1. **Load & eksplorasi data** — pengecekan struktur, tipe data, dan missing values.
+2. **Filtering** — data dibatasi hanya pada order berstatus `delivered`. 8 order dikeluarkan karena `delivered` tapi tanpa `order_delivered_customer_date`, sehingga status keterlambatannya tidak bisa ditentukan.
+3. **Feature engineering** — penambahan kolom `delay_days` dan `is_late` sebagai indikator biner keterlambatan.
+4. **Data integration** — merge `orders`, `customers`, `items`, `products` via `order_id` dan `customer_id`, dieksekusi lewat SQL (SQLite) untuk verifikasi independen dari hasil pandas.
+5. **Analisis bertingkat (drill-down)** — OTDR dihitung di tiga level: nasional → per state → per kategori produk *di dalam* wilayah dengan late rate tertinggi (Nordeste), dengan ambang minimal 30 item per kategori agar persentase tidak bias oleh sample kecil.
+6. **Perbandingan antar grup** — median berat produk dan freight value dibandingkan antara order tepat waktu vs terlambat.
 
 ---
 
 ## Temuan Utama
 
-### 1. On-Time Delivery Rate (OTDR)
-**OTDR Olist: 93.23%** — berada di atas threshold minimum (90%), namun masih memiliki ruang perbaikan menuju target ideal 95%. Sekitar 6.500 order teridentifikasi mengalami keterlambatan.
+### 1. On-Time Delivery Rate (OTDR) Nasional
+**OTDR Olist: 93.23%** — di atas threshold minimum (90%), namun masih di bawah target ideal 95%. Sekitar 6.500 order teridentifikasi terlambat.
 
-> **Catatan revisi.** Definisi on-time disempurnakan agar order yang sampai tepat pada tanggal estimasi dihitung sebagai *on-time* (sebelumnya keliru terhitung terlambat akibat pembulatan selisih waktu pada `.dt.days`). OTDR dikoreksi dari 91.88% menjadi 93.23%. Hasil ini diverifikasi ulang secara independen menggunakan query SQL (SQLite).
+> **Catatan revisi.** Definisi *on-time* disempurnakan agar order yang sampai tepat pada tanggal estimasi dihitung sebagai on-time (sebelumnya keliru terhitung terlambat akibat pembulatan selisih waktu pada `.dt.days`). OTDR dikoreksi dari 91.88% menjadi 93.23%, dan diverifikasi ulang secara independen menggunakan query SQL (SQLite) — hasil pandas dan SQL konsisten.
 
-### 2. Lokasi vs Keterlambatan
-Late rate tertinggi terkonsentrasi penuh di Nordeste: seluruh 6 posisi teratas diisi state Nordeste (Alagoas ~21%, Maranhão ~18%, Sergipe ~16%, Ceará ~13.5%, Piauí ~13.5%, Bahia ~12%). Alagoas mencatat late rate tertinggi, sekitar 3x lipat late rate nasional keseluruhan (~6.8%).
+### 2. Wilayah dengan Late Rate Tertinggi
+Late rate tertinggi terkonsentrasi penuh di region Nordeste: seluruh 6 posisi teratas diisi state Nordeste (Alagoas ~21%, Maranhão ~18%, Sergipe ~16%, Ceará ~13.5%, Piauí ~13.5%, Bahia ~12%). Alagoas mencatat late rate ~3x lipat dari late rate nasional (~6.8%).
 
 ![Top 10 States by Late Order Rate](images/top10_state_late_rate.png)
 
-### 3. Berat Produk & Freight Value vs Keterlambatan
-Perbandingan median berat produk dan freight value antara order tepat waktu dan terlambat tidak menunjukkan perbedaan yang signifikan — sehingga kedua variabel ini **tidak terbukti sebagai faktor utama** keterlambatan secara independen.
+### 3. Drill-Down: Kategori Produk Paling Bermasalah di Nordeste
+Menelusuri lebih jauh ke dalam region Nordeste (state AL, MA, SE, PI, CE, RR), kategori produk dengan late rate tertinggi adalah:
 
-Namun, order yang terlambat menunjukkan **freight value yang sedikit lebih tinggi** dibanding yang tepat waktu. Pola ini mengindikasikan bahwa pengiriman terlambat cenderung memiliki jarak tempuh dan kompleksitas logistik yang lebih besar — konsisten dengan temuan lokasi di atas, yang menunjukkan wilayah yang lebih jauh dari pusat distribusi memiliki late rate lebih tinggi.
+| Kategori | Late Rate |
+|---|---|
+| ferramentas_jardim (alat berkebun) | 24.3% |
+| moveis_escritorio (furnitur kantor) | 22.9% |
+| utilidades_domesticas (perkakas rumah tangga) | 20.3% |
+| beleza_saude (kecantikan & kesehatan) | — (masuk 4 besar, barang kecil) |
 
-![Weight vs Delivery Status](images/weight_vs_delivery_status.png)
-![Freight Value vs Delivery Status](images/freight_vs_delivery_status.png)
+Tiga dari empat kategori teratas adalah barang berukuran besar/berat (furnitur, alat kebun, perkakas rumah tangga) — mengindikasikan produk besar cenderung lebih sering telat *di wilayah yang sudah jauh dari pusat distribusi*. Pengecualian pada beleza_saude (barang kecil) menunjukkan berat/ukuran bukan satu-satunya faktor yang bermain di sini.
+
+### 4. Berat Produk & Freight Value vs Keterlambatan (Level Nasional)
+Pada level nasional (semua order, semua wilayah), median berat produk dan freight value antara order tepat waktu vs terlambat **tidak menunjukkan perbedaan yang mencolok** — sehingga kedua variabel ini tidak terlihat sebagai faktor dominan secara independen di seluruh populasi order.
+
+Namun order yang terlambat menunjukkan freight value yang sedikit lebih tinggi, konsisten dengan pola geografis: pengiriman ke wilayah yang lebih jauh cenderung membawa ongkos kirim lebih besar sekaligus risiko telat lebih tinggi.
+
+![Weight vs Delivery Status](images/distribution_weight_late.png)
+![Freight Value vs Delivery Status](images/distribution_freight_value_late.png)
+
+> **Catatan penting — rekonsiliasi temuan #3 dan #4.** Pada level nasional (seluruh wilayah digabung), berat produk tidak terlihat berbeda mencolok antara order tepat waktu dan terlambat. Tapi begitu difokuskan ke Nordeste saja (temuan #3), kategori barang besar/berat justru mendominasi late rate tertinggi. Artinya efek berat produk kemungkinan **tidak berdiri sendiri secara nasional, tapi muncul ketika berinteraksi dengan wilayah yang sudah bermasalah secara logistik** — bukan kontradiksi, tapi indikasi bahwa berat produk adalah faktor yang *memperparah* masalah regional, bukan penyebab utama yang berdiri sendiri. Ini perlu diuji lebih lanjut (lihat bagian Keterbatasan).
 
 ---
 
 ## Rekomendasi
 
-1. **Ekspansi titik distribusi.** Membuka cabang atau hub logistik di wilayah dengan late rate tinggi, khususnya Nordeste, untuk memangkas jarak dan waktu tempuh pengiriman.
+1. **Prioritaskan perbaikan logistik di Nordeste, khususnya untuk kategori barang besar.** Alih-alih ekspansi hub secara merata, mulai dari kategori dengan late rate tertinggi (ferramentas_jardim, moveis_escritorio, utilidades_domesticas) di 6 state Nordeste — ini adalah irisan wilayah × kategori dengan risiko keterlambatan tertinggi (20–24%, hampir 3–4x late rate nasional).
+2. **Audit SLA mitra ekspedisi khusus untuk barang besar/berat di rute Nordeste** — mencakup kapasitas armada untuk barang besar, bukan SLA umum untuk semua kategori.
+3. **Kalibrasi ulang estimasi delivery per kombinasi wilayah × kategori**, bukan estimasi generik nasional — khususnya untuk kombinasi yang sudah teridentifikasi berisiko tinggi di atas, agar ekspektasi pelanggan lebih realistis.
 
-2. **Evaluasi SLA dengan mitra ekspedisi.** Melakukan audit terhadap Service Level Agreement (SLA) di wilayah bermasalah — mencakup kebijakan estimasi waktu, keamanan pengemasan, serta struktur biaya pengiriman.
+---
 
-3. **Penyesuaian estimasi delivery.** Selain mempercepat proses pengiriman, estimasi waktu sampai ke pelanggan perlu dikalibrasi ulang khususnya di wilayah dengan keterlambatan kronis, agar ekspektasi pelanggan lebih realistis dan OTDR dapat terukur lebih akurat.
+## Keterbatasan & Langkah Lanjutan
+
+- Perbandingan berat/freight value saat ini menggunakan statistik deskriptif (median antar grup), bukan uji signifikansi formal. Langkah lanjutan: uji Mann–Whitney U (karena distribusi kemungkinan skewed) untuk memvalidasi apakah selisih median tersebut signifikan secara statistik, dan uji interaksi wilayah × berat produk untuk mengonfirmasi catatan rekonsiliasi pada temuan #4.
+- Analisis belum menghitung estimasi dampak finansial/operasional dari rekomendasi (mis. proyeksi penurunan late rate atau biaya per opsi rekomendasi) — akan ditambahkan pada iterasi berikutnya.
 
 ---
 
 ## Tools yang Digunakan
 
 - **Python** — `pandas`, `numpy`, `matplotlib`, `seaborn`
+- **SQL** — SQLite, untuk verifikasi independen dan drill-down multi-tabel
 
 ---
 
 ## 📁 Struktur Project
-
 ```
 olist-logistics-analysis/
 ├── README.md
-├── notebooks/
-│   └── olist_logistics_analysis.ipynb
+├── sql/
+│   └── olist_delivery_analysis_sql.ipynb
 └── images/
     ├── top10_state_late_rate.png
-    ├── weight_vs_delivery_status.png
-    └── freight_vs_delivery_status.png
+    ├── distribution_weight_late.png
+    └── distribution_freight_value_late.png
 ```
